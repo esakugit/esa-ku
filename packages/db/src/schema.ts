@@ -358,7 +358,8 @@ export const usersRelations = relations(users, ({ one, many }) => ({
     references: [departments.id],
   }),
   cohort: one(cohorts, { fields: [users.cohortId], references: [cohorts.id] }),
-  badges: many(badges),
+  badges: many(badges, { relationName: "badgeOwner" }),
+  approvedBadges: many(badges, { relationName: "badgeApprover" }),
   clubAdminships: many(clubAdmins),
   subscriptions: many(subscriptions),
   pushSubscriptions: many(pushSubscriptions),
@@ -376,8 +377,16 @@ export const clubAdminsRelations = relations(clubAdmins, ({ one }) => ({
 }));
 
 export const badgesRelations = relations(badges, ({ one }) => ({
-  user: one(users, { fields: [badges.userId], references: [users.id] }),
-  approver: one(users, { fields: [badges.approvedBy], references: [users.id] }),
+  user: one(users, {
+    fields: [badges.userId],
+    references: [users.id],
+    relationName: "badgeOwner",
+  }),
+  approver: one(users, {
+    fields: [badges.approvedBy],
+    references: [users.id],
+    relationName: "badgeApprover",
+  }),
 }));
 
 export const legacyMembersRelations = relations(legacyMembers, ({ one }) => ({

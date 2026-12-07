@@ -10,6 +10,7 @@ import { InstitutionalFooter } from "@/components/InstitutionalFooter";
 import { BadgeSection } from "@/components/BadgeSection";
 import { PushSubscribeToggle } from "@/components/PushSubscribeToggle";
 import { env } from "@/lib/env";
+import { DEFAULT_FOOTER } from "@/lib/settings-defaults";
 
 const ROLE_LABELS: Record<string, string> = {
   student: "Student",
@@ -36,6 +37,23 @@ export default async function ProfilePage() {
     });
     managedClubs = adminRows.map((r) => r.club);
   }
+
+  let footerSettings = DEFAULT_FOOTER;
+  try {
+    const row = await db.query.platformSettings.findFirst({
+      where: (s, { eq: eqOp }) => eqOp(s.key, "footer"),
+    });
+    if (row) {
+      footerSettings = { ...DEFAULT_FOOTER, ...JSON.parse(row.value) };
+    }
+  } catch {
+    // Fallback to defaults/env
+  }
+
+  const paybillNumber = footerSettings.paybillNumber || env.NEXT_PUBLIC_ESA_PAYBILL_NUMBER;
+  const accountNumber = footerSettings.accountNumber || env.NEXT_PUBLIC_ESA_ACCOUNT_NUMBER;
+  const paybillName = footerSettings.paybillName || env.NEXT_PUBLIC_ESA_PAYBILL_NAME;
+  const badgeFee = footerSettings.badgeFee || env.NEXT_PUBLIC_ESA_BADGE_FEE;
 
   return (
     <div className="min-h-screen bg-surface flex flex-col font-sans text-ink">
@@ -136,10 +154,10 @@ export default async function ProfilePage() {
               hasActiveBadge={user.hasActiveBadge || isEsaAdmin(user)}
               badgeNumber={user.badgeNumber || (isEsaAdmin(user) ? "ESA/ADMIN/01" : null)}
               regNo={user.regNo}
-              paybillNumber={env.NEXT_PUBLIC_ESA_PAYBILL_NUMBER}
-              accountNumber={env.NEXT_PUBLIC_ESA_ACCOUNT_NUMBER}
-              paybillName={env.NEXT_PUBLIC_ESA_PAYBILL_NAME}
-              badgeFee={env.NEXT_PUBLIC_ESA_BADGE_FEE}
+              paybillNumber={paybillNumber}
+              accountNumber={accountNumber}
+              paybillName={paybillName}
+              badgeFee={badgeFee}
               legacyCardImageUrl={user.legacyCardImageUrl}
             />
 

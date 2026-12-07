@@ -3,7 +3,11 @@ import { z } from "zod";
 import { db, legacyMembers } from "@esa/db";
 import { isNull, desc } from "drizzle-orm";
 import { requireApiEsaAdmin, isResponse } from "@/lib/api";
-import { generateUniqueBadgeNumber } from "@/lib/badgeNumber";
+import {
+  generateUniqueBadgeNumber,
+  isBadgeNumberTaken,
+  isUniqueViolation,
+} from "@/lib/badgeNumber";
 
 /** ESA admins only — the pre-platform membership roster (from physical/Canva cards). */
 export async function GET(req: Request) {
@@ -26,13 +30,13 @@ export async function GET(req: Request) {
 const createSchema = z.object({
   fullName: z.string().trim().min(2).max(160),
   // Optional — if a card doesn't have one yet, or you're adding a member
-  // without a printed card, leave it blank and we'll mint a fresh unique one.
+  // without a printed card, leave it blank and we'll mint a fresh random 4-digit one.
   badgeNumber: z
     .string()
     .trim()
     // Cards printed before the platform existed aren't all 4 digits (some
-    // are 5) — accept whatever's on the card; only freshly-generated numbers
-    // (generateUniqueBadgeNumber) are held to exactly 4 digits going forward.
+    // are 3 or 5) — accept whatever's on the card; only freshly-generated numbers
+    // (generateUniqueBadgeNumber) are held to random 4 digits going forward.
     .regex(/^ESA-\d{3,6}$/i, "Use the format ESA-1234")
     .transform((s) => s.toUpperCase())
     .optional(),
@@ -49,20 +53,36 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
 
-  const badgeNumber = parsed.data.badgeNumber ?? (await generateUniqueBadgeNumber());
-
-  try {
-    const [row] = await db
-      .insert(legacyMembers)
-      .values({
-        fullName: parsed.data.fullName,
-        badgeNumber,
-        regNo: parsed.data.regNo || null,
-        notes: parsed.data.notes || null,
-      })
-      .returning();
-    return NextResponse.json(row, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: `${badgeNumber} is already on the roster.` }, { status: 409 });
+  const customNumber = parsed.data.badgeNumber;
+  if (customNumber) {
+    const taken = await isBadgeNumberTaken(customNumber);
+    if (taken) {
+      return NextResponse.json(
+        { error: `${customNumber} is already assigned to a member or on the roster.` },
+        { status: 409 },
+      );
+    }
   }
+
+  for (let attempt = 0; attempt < (customNumber ? 1 : 5); attempt++) {
+    const badgeNumber = customNumber ?? (await generateUniqueBadgeNumber());
+    try {
+      const [row] = await db
+        .insert(legacyMembers)
+        .values({
+          fullName: parsed.data.fullName,
+          badgeNumber,
+          regNo: parsed.data.regNo ? parsed.data.regNo.toUpperCase() : null,
+          notes: parsed.data.notes || null,
+        })
+        .returning();
+      return NextResponse.json(row, { status: 201 });
+    } catch (err) {
+      if (customNumber || !isUniqueViolation(err) || attempt === 4) {
+        return NextResponse.json({ error: `${badgeNumber} is already on the roster.` }, { status: 409 });
+      }
+    }
+  }
+
+  return NextResponse.json({ error: "Could not allocate a unique badge number. Please retry." }, { status: 500 });
 }

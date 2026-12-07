@@ -34,10 +34,12 @@ export function ClubEventManager({ clubId }: { clubId: number }) {
     setError(null);
     setLoading(true);
     try {
+      const parsedDate = form.startAt ? new Date(form.startAt) : null;
+      const startIso = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : form.startAt;
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clubId, ...form }),
+        body: JSON.stringify({ clubId, ...form, startAt: startIso }),
       });
       const data = await res.json();
       if (!res.ok) {

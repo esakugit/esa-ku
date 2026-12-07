@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, users } from "@esa/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { generateToken, tokenExpiry } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/email";
 
 const resendSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().transform((s) => s.toLowerCase()),
 });
 
 export async function POST(req: Request) {
@@ -17,7 +17,9 @@ export async function POST(req: Request) {
   }
 
   const { email } = parsed.data;
-  const user = await db.query.users.findFirst({ where: eq(users.email, email) });
+  const user = await db.query.users.findFirst({
+    where: sql`lower(${users.email}) = ${email}`,
+  });
 
   // Don't leak whether the account exists
   if (!user) {

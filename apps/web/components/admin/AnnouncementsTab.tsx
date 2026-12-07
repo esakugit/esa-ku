@@ -15,25 +15,27 @@ type Announcement = {
   author?: { fullName: string } | null;
 };
 
+const EMPTY_FORM = {
+  title: "",
+  content: "",
+  category: "General",
+  priority: "normal" as "normal" | "urgent",
+  pinned: false,
+  actionUrl: "",
+};
+
 export function AnnouncementsTab() {
   const { success, error } = useToast();
   const [list, setList] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [openCreate, setOpenCreate] = useState(false);
-
-  const [form, setForm] = useState({
-    title: "",
-    content: "",
-    category: "General",
-    priority: "normal" as "normal" | "urgent",
-    pinned: false,
-    actionUrl: "",
-  });
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const load = () => {
     fetch("/api/announcements")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
         if (Array.isArray(data)) setList(data);
       })
@@ -45,37 +47,65 @@ export function AnnouncementsTab() {
     load();
   }, []);
 
+  function startEdit(a: Announcement) {
+    setEditingId(a.id);
+    setForm({
+      title: a.title,
+      content: a.content,
+      category: a.category || "General",
+      priority: a.priority || "normal",
+      pinned: Boolean(a.pinned),
+      actionUrl: a.actionUrl || "",
+    });
+    setOpenCreate(true);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await fetch("/api/announcements", {
-        method: "POST",
+      const url = editingId ? `/api/announcements/${editingId}` : "/api/announcements";
+      const method = editingId ? "PATCH" : "POST";
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        error(data.error || "Failed to publish announcement.");
+        error(data.error || "Failed to save announcement.");
         return;
       }
 
-      success("Announcement published successfully!");
-      setForm({
-        title: "",
-        content: "",
-        category: "General",
-        priority: "normal",
-        pinned: false,
-        actionUrl: "",
-      });
+      success(editingId ? "Announcement updated successfully!" : "Announcement published successfully!");
+      setForm(EMPTY_FORM);
+      setEditingId(null);
       setOpenCreate(false);
       load();
     } catch {
-      error("Error creating announcement.");
+      error("Error saving announcement.");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleTogglePin(a: Announcement) {
+    try {
+      const res = await fetch(`/api/announcements/${a.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned: !a.pinned }),
+      });
+      if (res.ok) {
+        success(!a.pinned ? "Announcement pinned." : "Announcement unpinned.");
+        load();
+      } else {
+        error("Failed to update pin status.");
+      }
+    } catch {
+      error("Error updating announcement.");
     }
   }
 
@@ -100,12 +130,22 @@ export function AnnouncementsTab() {
         <div>
           <h2 className="text-lg font-bold text-ink">Official Notices & Announcements</h2>
           <p className="text-xs text-neutral-500">
-            Publish circulars, timetable notices, bursaries, and society announcements directly to students.
+            Publish, edit, pin, and manage circulars, timetable notices, bursaries, and society announcements.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => setOpenCreate(!openCreate)}
+          onClick={() => {
+            if (openCreate) {
+              setOpenCreate(false);
+              setEditingId(null);
+              setForm(EMPTY_FORM);
+            } else {
+              setEditingId(null);
+              setForm(EMPTY_FORM);
+              setOpenCreate(true);
+            }
+          }}
           className="btn-primary !py-2 !px-3.5 !text-xs self-start sm:self-auto"
         >
           {openCreate ? "Close Form" : "+ Create Announcement"}
@@ -114,7 +154,9 @@ export function AnnouncementsTab() {
 
       {openCreate && (
         <form onSubmit={handleSubmit} className="card p-5 space-y-4 border-accent/40 bg-white">
-          <h3 className="text-sm font-bold text-ink">New Circular / Announcement</h3>
+          <h3 className="text-sm font-bold text-ink">
+            {editingId ? "Edit Circular / Announcement" : "New Circular / Announcement"}
+          </h3>
 
           <div>
             <label className="field-label">Notice Title</label>
@@ -195,7 +237,11 @@ export function AnnouncementsTab() {
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={() => setOpenCreate(false)}
+              onClick={() => {
+                setOpenCreate(false);
+                setEditingId(null);
+                setForm(EMPTY_FORM);
+              }}
               className="rounded-md border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
             >
               Cancel
@@ -205,7 +251,7 @@ export function AnnouncementsTab() {
               disabled={submitting}
               className="btn-primary !py-1.5 !px-4 !text-xs font-semibold"
             >
-              {submitting ? "Publishing..." : "Publish Announcement"}
+              {submitting ? "Saving..." : editingId ? "Save Changes" : "Publish Announcement"}
             </button>
           </div>
         </form>
@@ -245,13 +291,29 @@ export function AnnouncementsTab() {
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleDelete(a.id)}
-                  className="text-xs font-medium text-red-600 hover:underline"
-                >
-                  Delete Notice
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePin(a)}
+                    className="text-xs font-medium text-neutral-600 hover:text-ink hover:underline"
+                  >
+                    {a.pinned ? "Unpin" : "Pin"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startEdit(a)}
+                    className="text-xs font-medium text-accent hover:underline"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(a.id)}
+                    className="text-xs font-medium text-red-600 hover:underline"
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
 
               <h3 className="text-base font-bold text-ink">{a.title}</h3>

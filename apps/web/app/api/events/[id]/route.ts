@@ -6,6 +6,7 @@ import { requireApiUser, isResponse } from "@/lib/api";
 import { isClubAdminFor, isEsaAdmin } from "@/lib/roles";
 
 const patchSchema = z.object({
+  clubId: z.number().int().positive().optional(),
   title: z.string().min(2).max(200).optional(),
   description: z.string().max(4000).optional().nullable(),
   location: z.string().max(200).optional().nullable(),
@@ -33,6 +34,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const [row] = await db
     .update(events)
     .set({
+      ...(parsed.data.clubId && isEsaAdmin(user) ? { clubId: parsed.data.clubId } : {}),
       ...(parsed.data.title ? { title: parsed.data.title } : {}),
       ...(parsed.data.description !== undefined ? { description: parsed.data.description || null } : {}),
       ...(parsed.data.location !== undefined ? { location: parsed.data.location || null } : {}),

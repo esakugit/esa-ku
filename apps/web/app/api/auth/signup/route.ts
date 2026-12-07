@@ -15,8 +15,8 @@ import { env } from "@/lib/env";
 // there's a single, coherent onboarding path instead of two forms asking
 // for the same thing.
 const signupSchema = z.object({
-  fullName: z.string().min(2).max(160),
-  email: z.string().email(),
+  fullName: z.string().trim().min(2).max(160),
+  email: z.string().trim().email().transform((s) => s.toLowerCase()),
   password: z.string().min(8, "Password must be at least 8 characters"),
 });
 
@@ -41,7 +41,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const existing = await db.query.users.findFirst({ where: eq(users.email, email) });
+  const existing = await db.query.users.findFirst({
+    where: sql`lower(${users.email}) = ${email}`,
+  });
   if (existing) {
     return NextResponse.json(
       { error: "An account with this email already exists." },

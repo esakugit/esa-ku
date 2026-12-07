@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, users, cohorts, departments } from "@esa/db";
-import { eq, and, ne } from "drizzle-orm";
+import { eq, and, ne, sql } from "drizzle-orm";
 import { requireApiUser, isResponse } from "@/lib/api";
 
 /**
@@ -14,7 +14,7 @@ import { requireApiUser, isResponse } from "@/lib/api";
 const patchSchema = z.object({
   departmentId: z.number().int().positive(),
   entryYear: z.number().int().min(2015).max(new Date().getFullYear() + 1),
-  regNo: z.string().trim().min(3).max(30),
+  regNo: z.string().trim().min(3).max(30).transform((s) => s.toUpperCase()),
 });
 
 export async function PATCH(req: Request) {
@@ -35,7 +35,7 @@ export async function PATCH(req: Request) {
   }
 
   const regNoTaken = await db.query.users.findFirst({
-    where: and(eq(users.regNo, regNo), ne(users.id, user.id)),
+    where: and(sql`lower(${users.regNo}) = ${regNo.toLowerCase()}`, ne(users.id, user.id)),
   });
   if (regNoTaken) {
     return NextResponse.json({ error: "That registration number is already linked to another account." }, { status: 409 });

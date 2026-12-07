@@ -296,7 +296,7 @@ export function SiteHeroTab() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label className="field-label">M-Pesa Paybill Number</label>
                 <input
@@ -340,6 +340,21 @@ export function SiteHeroTab() {
                     })
                   }
                   placeholder="ESA Kenyatta University"
+                />
+              </div>
+              <div>
+                <label className="field-label">Membership Fee (KES)</label>
+                <input
+                  required
+                  className="field-input font-mono font-bold"
+                  value={footerForm.badgeFee ?? "300"}
+                  onChange={(e) =>
+                    setFooterForm({
+                      ...footerForm,
+                      badgeFee: e.target.value,
+                    })
+                  }
+                  placeholder="300"
                 />
               </div>
             </div>

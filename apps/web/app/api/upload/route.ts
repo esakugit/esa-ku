@@ -12,7 +12,8 @@ export async function POST(req: Request) {
   if (!form) return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
 
   const file = form.get("file");
-  const category = (form.get("category") as string) || "hero";
+  const rawCategory = (form.get("category") as string) || "hero";
+  const category = /^[a-z0-9-]+$/i.test(rawCategory) ? rawCategory.toLowerCase() : "uploads";
 
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "A file is required." }, { status: 400 });

@@ -716,7 +716,7 @@ export default async function HomePage() {
             </div>
 
             {/* Executive Committee: Sleek Compact Portrait Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
               {governance.members?.map((m: any, idx: number) => (
                 <div
                   key={idx}
@@ -768,10 +768,12 @@ export default async function HomePage() {
                       <h3 className="text-sm sm:text-base font-bold tracking-tight text-white drop-shadow-sm leading-tight line-clamp-1">
                         {m.name || "Elected Leader"}
                       </h3>
-                      <p className="mt-0.5 text-[10px] sm:text-[11px] font-medium text-white/90 drop-shadow-xs flex items-center gap-1.5 truncate">
-                        <span className="h-1.5 w-1.5 rounded-full bg-accent shrink-0" />
-                        <span className="truncate">{m.department}</span>
-                      </p>
+                      {m.department ? (
+                        <p className="mt-0.5 text-[10px] sm:text-[11px] font-medium text-white/90 drop-shadow-xs flex items-center gap-1.5 truncate">
+                          <span className="h-1.5 w-1.5 rounded-full bg-accent shrink-0" />
+                          <span className="truncate">{m.department}</span>
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 

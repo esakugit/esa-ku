@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { db, resources } from "@esa/db";
 import { requireApiUser, isResponse } from "@/lib/api";
+import { isEsaAdmin } from "@/lib/roles";
 import { saveFile } from "@/lib/storage";
 
 const MAX_BYTES = 4.5 * 1024 * 1024; // 4.5MB — strict Vercel Serverless request body limit
+const VALID_EXAM_TYPES = new Set(["cat_1", "cat_2", "main_exam", "assignment"]);
 
 /** Browse the library — everyone (with an account) sees only approved uploads. */
 export async function GET(req: Request) {
@@ -45,9 +47,16 @@ export async function POST(req: Request) {
   const type = form.get("type")?.toString();
   const departmentId = Number(form.get("departmentId"));
   const courseId = form.get("courseId") ? Number(form.get("courseId")) : null;
-  const academicYear = form.get("academicYear")?.toString() || null;
-  const examType = form.get("examType")?.toString() || null;
+  const academicYear = form.get("academicYear")?.toString().trim() || null;
+  const rawExamType = form.get("examType")?.toString().trim() || null;
+  const examType =
+    rawExamType && VALID_EXAM_TYPES.has(rawExamType)
+      ? (rawExamType as "cat_1" | "cat_2" | "main_exam" | "assignment")
+      : null;
 
+  if (rawExamType && !examType) {
+    return NextResponse.json({ error: "Invalid exam type." }, { status: 400 });
+  }
   if (!(file instanceof File)) return NextResponse.json({ error: "A file is required." }, { status: 400 });
   if (!title) return NextResponse.json({ error: "A title is required." }, { status: 400 });
   if (!departmentId) return NextResponse.json({ error: "Department is required." }, { status: 400 });
@@ -72,12 +81,12 @@ export async function POST(req: Request) {
       departmentId,
       courseId,
       academicYear,
-      examType: examType as "cat_1" | "cat_2" | "main_exam" | "assignment" | null,
+      examType,
       title,
       blobUrl: saved.url,
       fileSizeBytes: saved.sizeBytes,
       uploadedBy: user.id,
-      status: "pending",
+      status: isEsaAdmin(user) ? "approved" : "pending",
     })
     .returning();
 

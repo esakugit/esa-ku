@@ -20,6 +20,20 @@ type EventItem = {
   club: { name: string };
 };
 
+function toDatetimeLocalValue(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function toIsoFromLocal(localValue: string): string {
+  if (!localValue) return "";
+  const d = new Date(localValue);
+  return Number.isNaN(d.getTime()) ? localValue : d.toISOString();
+}
+
 export function EventsTab() {
   const { success, error } = useToast();
   const [events, setEvents] = useState<EventItem[]>([]);
@@ -72,8 +86,8 @@ export function EventsTab() {
       description: event.description || "",
       location: event.location || "",
       cost: event.cost || "",
-      startAt: event.startAt ? new Date(event.startAt).toISOString().slice(0, 16) : "",
-      endAt: event.endAt ? new Date(event.endAt).toISOString().slice(0, 16) : "",
+      startAt: toDatetimeLocalValue(event.startAt),
+      endAt: toDatetimeLocalValue(event.endAt),
       coverImageBlobUrl: event.coverImageBlobUrl || "",
       registrationUrl: event.registrationUrl || "",
       isFeatured: event.isFeatured,
@@ -86,18 +100,22 @@ export function EventsTab() {
     setSaving(true);
 
     try {
+      const startIso = toIsoFromLocal(form.startAt);
+      const endIso = form.endAt ? toIsoFromLocal(form.endAt) : null;
+
       if (editingId) {
         // Update existing
         const res = await fetch(`/api/events/${editingId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            clubId: form.clubId,
             title: form.title,
             description: form.description,
             location: form.location,
             cost: form.cost || null,
-            startAt: form.startAt,
-            endAt: form.endAt || null,
+            startAt: startIso,
+            endAt: endIso,
             coverImageBlobUrl: form.coverImageBlobUrl,
             registrationUrl: form.registrationUrl,
             isFeatured: form.isFeatured,
@@ -116,7 +134,11 @@ export function EventsTab() {
         const res = await fetch("/api/events", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
+          body: JSON.stringify({
+            ...form,
+            startAt: startIso,
+            endAt: endIso || undefined,
+          }),
         });
 
         if (!res.ok) {
@@ -222,7 +244,6 @@ export function EventsTab() {
             <div>
               <label className="field-label">Host Organization / Club</label>
               <select
-                disabled={Boolean(editingId)}
                 className="field-input"
                 value={form.clubId}
                 onChange={(e) => setForm({ ...form, clubId: Number(e.target.value) })}

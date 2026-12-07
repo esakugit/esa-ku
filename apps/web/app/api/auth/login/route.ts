@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, users } from "@esa/db";
-import { eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { verifyPassword } from "@/lib/password";
 import { createSession } from "@/lib/session";
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().transform((s) => s.toLowerCase()),
   password: z.string().min(1),
 });
 
@@ -18,7 +18,9 @@ export async function POST(req: Request) {
   }
   const { email, password } = parsed.data;
 
-  const user = await db.query.users.findFirst({ where: eq(users.email, email) });
+  const user = await db.query.users.findFirst({
+    where: sql`lower(${users.email}) = ${email}`,
+  });
   if (!user || !(await verifyPassword(password, user.passwordHash))) {
     return NextResponse.json({ error: "Incorrect email or password." }, { status: 401 });
   }

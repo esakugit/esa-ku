@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db, clubAdmins, users } from "@esa/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { requireApiEsaAdmin, isResponse } from "@/lib/api";
 
 /**
@@ -10,7 +10,7 @@ import { requireApiEsaAdmin, isResponse } from "@/lib/api";
  * active Badge — enforced by lib/roles.ts, not here.
  */
 const addSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email().transform((s) => s.toLowerCase()),
   level: z.enum(["owner", "editor"]).default("editor"),
 });
 
@@ -23,7 +23,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parsed = addSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
 
-  const target = await db.query.users.findFirst({ where: eq(users.email, parsed.data.email) });
+  const target = await db.query.users.findFirst({
+    where: sql`lower(${users.email}) = ${parsed.data.email}`,
+  });
   if (!target) return NextResponse.json({ error: "No account with that email." }, { status: 404 });
 
   await db

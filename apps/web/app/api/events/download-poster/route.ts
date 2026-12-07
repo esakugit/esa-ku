@@ -10,12 +10,22 @@ export async function GET(req: Request) {
   }
 
   try {
-    // Resolve absolute URL whether imageUrl is relative or already absolute
-    const targetUrl = imageUrl.startsWith("http")
-      ? imageUrl
-      : new URL(imageUrl, req.url).toString();
+    const reqUrl = new URL(req.url);
+    const resolved = imageUrl.startsWith("http")
+      ? new URL(imageUrl)
+      : new URL(imageUrl.startsWith("/") ? imageUrl : `/${imageUrl}`, reqUrl.origin);
 
-    const response = await fetch(targetUrl);
+    const isSameOrigin = resolved.origin === reqUrl.origin;
+    const isTrustedBlob =
+      resolved.protocol === "https:" &&
+      (resolved.hostname.endsWith(".public.blob.vercel-storage.com") ||
+        resolved.hostname.endsWith(".blob.vercel-storage.com"));
+
+    if (!isSameOrigin && !isTrustedBlob) {
+      return NextResponse.json({ error: "Unsupported poster image host" }, { status: 400 });
+    }
+
+    const response = await fetch(resolved.toString());
     if (!response.ok) {
       return NextResponse.json(
         { error: `Failed to fetch image: status ${response.status}` },

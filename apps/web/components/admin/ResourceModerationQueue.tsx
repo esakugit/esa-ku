@@ -11,7 +11,7 @@ type PendingResource = {
   academicYear: string | null;
   department: { name: string };
   course: { code: string } | null;
-  uploader: { fullName: string; email: string };
+  uploader: { fullName: string; email: string } | null;
 };
 
 export function ResourceModerationQueue() {
@@ -21,11 +21,12 @@ export function ResourceModerationQueue() {
 
   const load = () =>
     fetch("/api/resources/pending")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        setRows(rows);
+        setRows(Array.isArray(rows) ? rows : []);
         setLoaded(true);
-      });
+      })
+      .catch(() => setLoaded(true));
 
   useEffect(() => {
     load();
@@ -63,7 +64,7 @@ export function ResourceModerationQueue() {
           <p className="mt-0.5 text-xs text-neutral-500">
             {r.department.name}
             {r.course ? ` · ${r.course.code}` : ""}
-            {r.academicYear ? ` · ${r.academicYear}` : ""} · by {r.uploader.fullName}
+            {r.academicYear ? ` · ${r.academicYear}` : ""} · by {r.uploader?.fullName ?? "Unknown"}
           </p>
           <div className="mt-3 flex gap-2">
             <a href={r.blobUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary flex-1 text-center">

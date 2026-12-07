@@ -14,6 +14,7 @@ export interface FooterSettings {
   paybillNumber: string;
   accountNumber: string;
   paybillName: string;
+  badgeFee: string;
   officeLocation: string;
   postalAddress: string;
   academicYear: string;
@@ -66,6 +67,7 @@ export const DEFAULT_FOOTER: FooterSettings = {
   paybillNumber: "625625",
   accountNumber: "01521260661100",
   paybillName: "ESA Kenyatta University",
+  badgeFee: "300",
   officeLocation: "School of Engineering & Architecture, Main Campus, Thika Road",
   postalAddress: "P.O. Box 43844-00100 Nairobi, Kenya",
   academicYear: "2025/2026",
@@ -83,39 +85,51 @@ export const DEFAULT_GOVERNANCE: GovernanceSettings = {
   },
   members: [
     {
-      name: "Brian Otieno",
-      role: "President / Chairperson",
-      department: "Civil Engineering",
+      name: "David Kariuki",
+      role: "Chairperson",
+      department: "",
       photoBlobUrl: "",
     },
     {
-      name: "Faith Chebet",
+      name: "Dalton Omondi",
       role: "Vice Chairperson",
-      department: "Electrical & Electronic Engineering",
+      department: "",
       photoBlobUrl: "",
     },
     {
-      name: "Kelvin Mwangi",
+      name: "Crystal May",
       role: "Secretary General",
-      department: "Mechanical Engineering",
+      department: "",
       photoBlobUrl: "",
     },
     {
-      name: "Sharon Njeri",
+      name: "Mwiti Dorcas",
+      role: "Secretary",
+      department: "",
+      photoBlobUrl: "",
+    },
+    {
+      name: "Charles Kamau",
       role: "Treasurer",
-      department: "Aerospace & Mechatronics",
+      department: "",
       photoBlobUrl: "",
     },
     {
-      name: "Emmanuel Kiprono",
-      role: "Organizing Secretary",
-      department: "Agricultural & Biosystems",
+      name: "Jean Ngugi",
+      role: "Deputy Secretary General",
+      department: "",
       photoBlobUrl: "",
     },
     {
-      name: "David Kimani",
-      role: "Academic & Tech Director",
-      department: "Biomedical & Computing",
+      name: "Clarissa Mbugua",
+      role: "Publicity Secretary",
+      department: "",
+      photoBlobUrl: "",
+    },
+    {
+      name: "Stanley",
+      role: "Executive Committee",
+      department: "",
       photoBlobUrl: "",
     },
   ],

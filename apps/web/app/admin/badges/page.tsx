@@ -5,12 +5,27 @@ import { isEsaAdmin } from "@/lib/roles";
 import { InstitutionalHeader } from "@/components/InstitutionalHeader";
 import { InstitutionalFooter } from "@/components/InstitutionalFooter";
 import { BadgeQueue } from "@/components/admin/BadgeQueue";
+import { db } from "@esa/db";
 import { env } from "@/lib/env";
+import { DEFAULT_FOOTER } from "@/lib/settings-defaults";
 
 export default async function AdminBadgesPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!isEsaAdmin(user)) redirect("/");
+
+  let footerSettings = DEFAULT_FOOTER;
+  try {
+    const row = await db.query.platformSettings.findFirst({
+      where: (s, { eq }) => eq(s.key, "footer"),
+    });
+    if (row) footerSettings = { ...DEFAULT_FOOTER, ...JSON.parse(row.value) };
+  } catch {}
+
+  const paybillNumber = footerSettings.paybillNumber || env.NEXT_PUBLIC_ESA_PAYBILL_NUMBER;
+  const accountNumber = footerSettings.accountNumber || env.NEXT_PUBLIC_ESA_ACCOUNT_NUMBER;
+  const paybillName = footerSettings.paybillName || env.NEXT_PUBLIC_ESA_PAYBILL_NAME;
+  const badgeFee = footerSettings.badgeFee || env.NEXT_PUBLIC_ESA_BADGE_FEE;
 
   return (
     <div className="min-h-screen bg-surface flex flex-col font-sans text-ink">
@@ -27,7 +42,7 @@ export default async function AdminBadgesPage() {
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-neutral-600">
             Cross-check student M-Pesa transaction reference codes against the official Paybill statement
-            for {env.NEXT_PUBLIC_ESA_PAYBILL_NAME} (Paybill: {env.NEXT_PUBLIC_ESA_PAYBILL_NUMBER} · Acc: {env.NEXT_PUBLIC_ESA_ACCOUNT_NUMBER} · Fee: KES {env.NEXT_PUBLIC_ESA_BADGE_FEE}) before authorizing.
+            for {paybillName} (Paybill: {paybillNumber} · Acc: {accountNumber} · Fee: KES {badgeFee}) before authorizing.
           </p>
         </header>
 

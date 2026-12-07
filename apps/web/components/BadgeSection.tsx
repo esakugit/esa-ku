@@ -95,9 +95,11 @@ export function BadgeSection({
   }
 
   useEffect(() => {
-    fetch("/api/badges")
-      .then((r) => r.json())
-      .then(setHistory)
+    fetch("/api/badges?scope=mine")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) setHistory(rows);
+      })
       .catch(() => {});
   }, []);
 

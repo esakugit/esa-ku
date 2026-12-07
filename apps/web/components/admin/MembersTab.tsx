@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/components/Toast";
 
 type Member = {
@@ -31,6 +31,9 @@ type Stats = {
   pendingBadges: number;
 };
 
+type DeptOption = { id: number; name: string; code: string };
+type CohortOption = { id: number; departmentId: number; label: string; entryYear: number };
+
 export function MembersTab() {
   const { success, error: toastError } = useToast();
   const [members, setMembers] = useState<Member[]>([]);
@@ -40,14 +43,24 @@ export function MembersTab() {
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Action modals/states
+  // Edit profile modal state
   const [editingMember, setEditingMember] = useState<Member | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editRegNo, setEditRegNo] = useState("");
+  const [editDepartmentId, setEditDepartmentId] = useState<string>("");
+  const [editCohortId, setEditCohortId] = useState<string>("");
+
+  // Badge modal state
   const [badgeModalMember, setBadgeModalMember] = useState<Member | null>(null);
   const [customBadgeNumber, setCustomBadgeNumber] = useState("");
+  const [badgeStatus, setBadgeStatus] = useState<"active" | "pending_verification" | "expired" | "rejected">("active");
+
+  // Role modal state
   const [roleModalMember, setRoleModalMember] = useState<Member | null>(null);
   const [newRole, setNewRole] = useState<string>("student");
   const [clubs, setClubs] = useState<{ id: number; name: string }[]>([]);
-  const [cohorts, setCohorts] = useState<{ id: number; label: string }[]>([]);
+  const [departments, setDepartments] = useState<DeptOption[]>([]);
+  const [cohorts, setCohorts] = useState<CohortOption[]>([]);
   const [selectedClubId, setSelectedClubId] = useState<number>(1);
   const [selectedCohortId, setSelectedCohortId] = useState<number>(1);
   const [actionLoading, setActionLoading] = useState(false);
@@ -83,6 +96,12 @@ export function MembersTab() {
         }
       })
       .catch(() => {});
+    fetch("/api/departments")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) setDepartments(data);
+      })
+      .catch(() => {});
     fetch("/api/cohorts")
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => {
@@ -94,10 +113,45 @@ export function MembersTab() {
       .catch(() => {});
   }, [roleFilter, statusFilter]);
 
-  // Debounced or on-submit search
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
     loadMembers();
+  }
+
+  function openEditMember(m: Member) {
+    setEditingMember(m);
+    setEditFullName(m.fullName.trim());
+    setEditRegNo(m.regNo || "");
+    setEditDepartmentId(m.department ? String(m.department.id) : "");
+    setEditCohortId(m.cohort ? String(m.cohort.id) : "");
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingMember) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/users/${editingMember.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_profile",
+          fullName: editFullName.trim(),
+          regNo: editRegNo.trim() || null,
+          departmentId: editDepartmentId ? Number(editDepartmentId) : null,
+          cohortId: editCohortId ? Number(editCohortId) : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to update member details");
+      success("Member updated", `Saved profile details for ${editFullName.trim()}.`);
+      setEditingMember(null);
+      loadMembers();
+    } catch (err: any) {
+      toastError("Update failed", err.message);
+    } finally {
+      setActionLoading(false);
+    }
   }
 
   async function handleVerifyEmail(member: Member) {
@@ -130,17 +184,20 @@ export function MembersTab() {
         body: JSON.stringify({
           action: "assign_badge",
           badgeNumber: autoGenerate ? undefined : customBadgeNumber.trim() || undefined,
-          status: "active",
+          status: badgeStatus,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to assign badge");
-      success("ESA Badge activated", `Badge No. ${data.badgeNumber} assigned to ${badgeModalMember.fullName}.`);
+      if (!res.ok) throw new Error(data.error || "Failed to update badge");
+      success(
+        badgeStatus === "active" ? "ESA Badge activated" : "Badge status updated",
+        `Badge No. ${data.badgeNumber} (${data.status.replace("_", " ")}) for ${badgeModalMember.fullName}.`,
+      );
       setBadgeModalMember(null);
       setCustomBadgeNumber("");
       loadMembers();
     } catch (err: any) {
-      toastError("Badge assignment failed", err.message);
+      toastError("Badge update failed", err.message);
     } finally {
       setActionLoading(false);
     }
@@ -171,6 +228,10 @@ export function MembersTab() {
       setActionLoading(false);
     }
   }
+
+  const filteredCohortsForEdit = editDepartmentId
+    ? cohorts.filter((c) => c.departmentId === Number(editDepartmentId))
+    : cohorts;
 
   return (
     <div className="space-y-6">
@@ -336,6 +397,10 @@ export function MembersTab() {
                             {m.badge.status.replace("_", " ")}
                           </span>
                         </div>
+                      ) : m.badge ? (
+                        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-700">
+                          {m.badge.status.replace("_", " ")}
+                        </span>
                       ) : (
                         <span className="text-xs text-neutral-400">No badge issued</span>
                       )}
@@ -359,15 +424,23 @@ export function MembersTab() {
                     </td>
 
                     <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => openEditMember(m)}
+                          className="rounded border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 shadow-sm hover:bg-neutral-50"
+                        >
+                          Edit
+                        </button>
+
                         <button
                           onClick={() => {
                             setBadgeModalMember(m);
                             setCustomBadgeNumber(m.badge?.badgeNumber || "");
+                            setBadgeStatus(m.badge?.status || "active");
                           }}
                           className="rounded border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-ink shadow-sm hover:bg-neutral-50"
                         >
-                          {m.badge?.status === "active" ? "Edit Badge" : "Issue / Activate"}
+                          {m.badge?.status === "active" ? "Badge" : "Issue / Activate"}
                         </button>
 
                         {m.role !== "super_admin" && (
@@ -375,6 +448,7 @@ export function MembersTab() {
                             onClick={() => {
                               setRoleModalMember(m);
                               setNewRole(m.role);
+                              if (m.cohort?.id) setSelectedCohortId(m.cohort.id);
                             }}
                             className="rounded border border-neutral-200 bg-white px-2.5 py-1 text-xs font-medium text-neutral-700 shadow-sm hover:bg-neutral-50"
                           >
@@ -391,6 +465,92 @@ export function MembersTab() {
         )}
       </div>
 
+      {/* Edit Member Profile Modal */}
+      {editingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-base font-bold text-ink">Edit Member Details</h3>
+            <p className="mt-1 text-xs text-neutral-500">{editingMember.email}</p>
+
+            <form onSubmit={handleSaveProfile} className="mt-4 space-y-3">
+              <div>
+                <label className="field-label">Full Name</label>
+                <input
+                  required
+                  minLength={2}
+                  maxLength={160}
+                  className="field-input"
+                  value={editFullName}
+                  onChange={(e) => setEditFullName(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="field-label">Registration Number</label>
+                <input
+                  className="field-input font-mono uppercase"
+                  placeholder="e.g. J23/8669/2024"
+                  value={editRegNo}
+                  onChange={(e) => setEditRegNo(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="field-label">Department</label>
+                <select
+                  className="field-input"
+                  value={editDepartmentId}
+                  onChange={(e) => {
+                    setEditDepartmentId(e.target.value);
+                    setEditCohortId("");
+                  }}
+                >
+                  <option value="">No department</option>
+                  {departments.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} ({d.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="field-label">Cohort / Intake</label>
+                <select
+                  className="field-input"
+                  value={editCohortId}
+                  onChange={(e) => setEditCohortId(e.target.value)}
+                >
+                  <option value="">No cohort</option>
+                  {filteredCohortsForEdit.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="mt-6 flex gap-2 pt-2">
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  className="btn-primary flex-1 py-2 text-xs"
+                >
+                  {actionLoading ? "Saving..." : "Save Changes"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="btn-secondary flex-1 py-2 text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Badge Assignment / Edit Modal */}
       {badgeModalMember && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
@@ -404,17 +564,35 @@ export function MembersTab() {
 
             <div className="mt-4 space-y-3">
               <div>
-                <label className="field-label">Custom Badge Number</label>
+                <label className="field-label">Badge Number</label>
                 <input
                   type="text"
-                  placeholder="e.g. ESA-1042 (Leave blank to auto-generate)"
+                  placeholder="Leave blank to auto-generate random ESA-XXXX"
                   className="field-input font-mono uppercase"
                   value={customBadgeNumber}
                   onChange={(e) => setCustomBadgeNumber(e.target.value)}
                 />
                 <p className="mt-1 text-[11px] text-neutral-500">
-                  Matches ESA physical membership card format. If blank, a unique number will be generated.
+                  Leave blank to automatically mint a unique random 4-digit number (e.g. <code>ESA-4821</code>) without interfering with existing members.
                 </p>
+              </div>
+
+              <div>
+                <label className="field-label">Badge Status</label>
+                <select
+                  className="field-input"
+                  value={badgeStatus}
+                  onChange={(e) =>
+                    setBadgeStatus(
+                      e.target.value as "active" | "pending_verification" | "expired" | "rejected",
+                    )
+                  }
+                >
+                  <option value="active">Active (Verified Member)</option>
+                  <option value="pending_verification">Pending Verification</option>
+                  <option value="expired">Expired</option>
+                  <option value="rejected">Rejected</option>
+                </select>
               </div>
 
               {badgeModalMember.badge?.paymentReference && (
@@ -424,20 +602,36 @@ export function MembersTab() {
               )}
             </div>
 
-            <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-              <button
-                onClick={() => handleAssignBadge(false)}
-                disabled={actionLoading}
-                className="btn-primary flex-1 py-2 text-xs"
-              >
-                {actionLoading ? "Processing..." : customBadgeNumber.trim() ? "Assign Custom No." : "Auto-Generate & Activate"}
-              </button>
-              <button
-                onClick={() => setBadgeModalMember(null)}
-                className="btn-secondary flex-1 py-2 text-xs"
-              >
-                Cancel
-              </button>
+            <div className="mt-6 flex flex-col gap-2">
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleAssignBadge(false)}
+                  disabled={actionLoading}
+                  className="btn-primary flex-1 py-2 text-xs"
+                >
+                  {actionLoading
+                    ? "Processing..."
+                    : customBadgeNumber.trim()
+                    ? "Save Badge"
+                    : "Auto-Generate Random & Save"}
+                </button>
+                <button
+                  onClick={() => setBadgeModalMember(null)}
+                  className="btn-secondary flex-1 py-2 text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+              {customBadgeNumber.trim() && (
+                <button
+                  type="button"
+                  onClick={() => handleAssignBadge(true)}
+                  disabled={actionLoading}
+                  className="w-full rounded-lg border border-accent/30 bg-accent-soft py-1.5 text-xs font-semibold text-accent hover:bg-accent/10"
+                >
+                  🎲 Mint Fresh Random 4-Digit Number Instead
+                </button>
+              )}
             </div>
           </div>
         </div>

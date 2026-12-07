@@ -20,11 +20,12 @@ export function BadgeQueue() {
 
   const load = () =>
     fetch("/api/badges")
-      .then((r) => r.json())
+      .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
-        setRows(rows);
+        setRows(Array.isArray(rows) ? rows : []);
         setLoaded(true);
-      });
+      })
+      .catch(() => setLoaded(true));
 
   useEffect(() => {
     load();
@@ -38,12 +39,19 @@ export function BadgeQueue() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision, note: notes[id] }),
     });
+    const data = await res.json().catch(() => ({}));
     setBusyId(null);
     if (res.ok) {
-      if (decision === "approve") success("Badge approved", `${student}'s Badge is now active.`);
-      else info("Badge rejected", `${student} has been notified.`);
+      if (decision === "approve") {
+        success(
+          "Badge approved",
+          `${student}'s Badge is now active${data.badgeNumber ? ` (${data.badgeNumber})` : ""}.`,
+        );
+      } else {
+        info("Badge rejected", `${student} has been notified.`);
+      }
     } else {
-      error("That didn't go through", "Please try again.");
+      error("That didn't go through", data.error || "Please try again.");
     }
     load();
   }

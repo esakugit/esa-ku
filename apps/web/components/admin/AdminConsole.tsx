@@ -1246,12 +1246,52 @@ function RosterTab() {
   const [matchInputs, setMatchInputs] = useState<Record<number, string>>({});
   const [matchStatus, setMatchStatus] = useState<Record<number, string>>({});
   const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editForm, setEditForm] = useState<RosterDraft>({
+    fullName: "",
+    badgeNumber: "",
+    regNo: "",
+    notes: "",
+  });
+  const [editError, setEditError] = useState<string | null>(null);
   const { success, error: toastError, info } = useToast();
 
-  const load = () => fetch("/api/legacy-members").then((r) => r.json()).then(setRows);
+  const load = () => fetch("/api/legacy-members").then((r) => (r.ok ? r.json() : [])).then((d) => {
+    if (Array.isArray(d)) setRows(d);
+  });
   useEffect(() => {
     load();
   }, []);
+
+  function startEdit(r: LegacyMember) {
+    setEditingId(r.id);
+    setEditForm({
+      fullName: r.fullName,
+      badgeNumber: r.badgeNumber,
+      regNo: r.regNo ?? "",
+      notes: r.notes ?? "",
+    });
+    setEditError(null);
+  }
+
+  async function saveEdit(r: LegacyMember) {
+    setEditError(null);
+    const res = await fetch(`/api/legacy-members/${r.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullName: editForm.fullName,
+        ...(r.matchedUserId ? {} : { badgeNumber: editForm.badgeNumber }),
+        regNo: editForm.regNo || null,
+        notes: editForm.notes || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return setEditError(data.error ?? "Failed to update roster entry.");
+    setEditingId(null);
+    success("Roster entry updated", `${data.fullName} · ${data.badgeNumber}`);
+    load();
+  }
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -1476,7 +1516,7 @@ function RosterTab() {
 
           {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
           <p className="text-[11px] text-neutral-400">
-            Tip: Leave the badge number blank to automatically assign the next sequential badge number.
+            Tip: Leave the badge number blank to automatically assign a unique random 4-digit badge number (e.g. <code>ESA-4821</code>).
           </p>
         </form>
       </div>
@@ -1613,6 +1653,15 @@ function RosterTab() {
                     {r.matchedUserId ? "Linked & Active" : "Unlinked"}
                   </span>
 
+                  <button
+                    type="button"
+                    onClick={() => startEdit(r)}
+                    className="text-xs text-accent hover:underline font-semibold cursor-pointer p-1"
+                    title="Edit roster entry"
+                  >
+                    Edit
+                  </button>
+
                   {!r.matchedUserId && (
                     <button
                       onClick={() => remove(r.id)}
@@ -1624,6 +1673,55 @@ function RosterTab() {
                   )}
                 </div>
               </div>
+
+              {editingId === r.id && (
+                <div className="rounded-xl border border-accent/30 bg-accent-soft/30 p-3 space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      className="field-input !py-1.5 text-xs"
+                      placeholder="Full Name"
+                      value={editForm.fullName}
+                      onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))}
+                    />
+                    <input
+                      className="field-input !py-1.5 text-xs font-mono uppercase"
+                      placeholder="Badge No. (e.g. ESA-1042)"
+                      disabled={Boolean(r.matchedUserId)}
+                      value={editForm.badgeNumber}
+                      onChange={(e) => setEditForm((f) => ({ ...f, badgeNumber: e.target.value }))}
+                    />
+                    <input
+                      className="field-input !py-1.5 text-xs font-mono uppercase"
+                      placeholder="Reg. Number"
+                      value={editForm.regNo}
+                      onChange={(e) => setEditForm((f) => ({ ...f, regNo: e.target.value }))}
+                    />
+                    <input
+                      className="field-input !py-1.5 text-xs"
+                      placeholder="Internal notes"
+                      value={editForm.notes}
+                      onChange={(e) => setEditForm((f) => ({ ...f, notes: e.target.value }))}
+                    />
+                  </div>
+                  {editError && <p className="text-xs text-red-600 font-semibold">{editError}</p>}
+                  <div className="flex gap-2 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="btn-secondary !py-1 !px-3 !text-xs"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveEdit(r)}
+                      className="btn-primary !py-1 !px-3 !text-xs"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Linking Status / Action Box */}
               <div className="rounded-xl bg-neutral-50 p-2.5 border border-neutral-200/80">

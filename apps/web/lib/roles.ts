@@ -29,7 +29,7 @@ export async function isClubAdminFor(
   clubId: number,
 ): Promise<boolean> {
   if (isEsaAdmin(user)) return true; // ESA committee / Super Admin can manage any club
-  if (user.role !== "club_admin") return false;
+  if (user.role !== "club_admin" || !user.hasActiveBadge) return false;
 
   const membership = await db.query.clubAdmins.findFirst({
     where: and(eq(clubAdmins.userId, user.id), eq(clubAdmins.clubId, clubId)),
@@ -42,8 +42,8 @@ export function isClassRepFor(
   user: Pick<CurrentUser, "role" | "cohortId" | "hasActiveBadge">,
   cohortId: number,
 ): boolean {
-  if (user.role === "esa_admin" || user.role === "super_admin") return true;
-  return user.role === "class_rep" && user.cohortId === cohortId;
+  if (isEsaAdmin(user)) return true;
+  return user.role === "class_rep" && user.hasActiveBadge && user.cohortId === cohortId;
 }
 
 export class ForbiddenError extends Error {

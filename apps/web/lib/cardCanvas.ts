@@ -219,12 +219,18 @@ export async function generateCardCanvas(options: CardCanvasOptions): Promise<HT
   ctx.fill();
   ctx.restore();
 
-  // Text inside Member Name pill - centered
+  // Text inside Member Name pill - centered with dynamic fit for long names
   ctx.fillStyle = "#0f172a";
-  ctx.font = "900 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  const nameDisplay = (options.fullName || "STUDENT MEMBER").trim().toUpperCase();
+  const maxNameWidth = namePillW - 44;
+  let nameFontSize = 22;
+  ctx.font = `900 ${nameFontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+  while (nameFontSize > 13 && ctx.measureText(nameDisplay).width > maxNameWidth) {
+    nameFontSize -= 1;
+    ctx.font = `900 ${nameFontSize}px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`;
+  }
   ctx.textAlign = "center";
-  const nameDisplay = (options.fullName || "STUDENT MEMBER").toUpperCase();
-  ctx.fillText(nameDisplay, 48 + namePillW / 2, namePillY + 42);
+  ctx.fillText(nameDisplay, 48 + namePillW / 2, namePillY + 34 + nameFontSize * 0.36, maxNameWidth);
   ctx.textAlign = "left";
 
   // 8. MEMBER NUMBER
@@ -327,9 +333,12 @@ export async function downloadCardImage(options: CardCanvasOptions): Promise<voi
   const safeName = (options.fullName || "Student").replace(/[^a-zA-Z0-9]/g, "-");
   const fileName = `ESA-Membership-Card-${safeName}.png`;
 
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     canvas.toBlob(async (blob) => {
-      if (!blob) return;
+      if (!blob) {
+        reject(new Error("Could not render PNG blob from canvas"));
+        return;
+      }
 
       const file = new File([blob], fileName, { type: "image/png" });
       if (
