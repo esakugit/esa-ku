@@ -439,3 +439,37 @@ export async function sendClassReminderEmail({
     attachments,
   });
 }
+
+export async function sendPasswordResetEmail(to: string, fullName: string, token: string) {
+  const baseUrl = getAppUrl();
+  const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
+  const transport = getTransport();
+  const fromUser = (process.env.SMTP_USER || env.GMAIL_USER || "").trim();
+  const logo = getLogoAttachment();
+  const attachments = logo ? [logo] : [];
+
+  const html = renderBrandedEmailHtml({
+    preheader: "Reset your ESA Kenyatta University platform password.",
+    badgeText: "Account Security",
+    title: "Reset your password",
+    subtitle: `Hello ${fullName || "Member"}, we received a request to reset your password.`,
+    bodyHtml: `
+      <p style="margin-top:0;">Click the button below to choose a new password for your ESA Kenyatta University account:</p>
+      <p style="color:#64748b;font-size:13px;">This reset link expires in <strong>2 hours</strong> and can only be used once. If you did not request a password reset, you can safely ignore this email — your password will not change.</p>
+    `,
+    ctaText: "Set New Password",
+    ctaUrl: resetUrl,
+    footerNote: "Having trouble resetting your password? Contact ESA Executive Support at esa.kenyattauniv@gmail.com.",
+  });
+
+  const info = await transport.sendMail({
+    from: `"ESA Kenyatta University" <${fromUser}>`,
+    to,
+    subject: "Reset your ESA Kenyatta University password",
+    text: `Hello ${fullName || "Member"},\n\nReset your ESA account password using this link (expires in 2 hours):\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.\n\n— Engineering Students Association (ESA-KU)`,
+    html,
+    attachments,
+  });
+
+  return info;
+}

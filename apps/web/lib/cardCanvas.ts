@@ -1,3 +1,5 @@
+import QRCode from "qrcode";
+
 /**
  * Renders high-resolution 300 DPI membership cards to HTML5 Canvas
  * and generates downloadable PNG blobs for offline saving, sharing,
@@ -10,6 +12,7 @@ export type CardCanvasOptions = {
   hasActiveBadge: boolean;
   regNo?: string | null;
   style?: "signature" | "executive";
+  verifyUrl?: string | null;
 };
 
 function formatSpaced(badgeNumber: string | null): string {
@@ -312,6 +315,43 @@ export async function generateCardCanvas(options: CardCanvasOptions): Promise<HT
   ctx.textAlign = "center";
   ctx.fillText("I'M A PROUD MEMBER", width / 2, sealY + 26);
   ctx.textAlign = "left";
+
+  // 9b. Scannable QR Verification Tile (Bottom-Right, active verified badges only)
+  if (options.hasActiveBadge && options.badgeNumber) {
+    const verifyUrl =
+      options.verifyUrl ||
+      (typeof window !== "undefined"
+        ? `${window.location.origin}/verify/${encodeURIComponent(options.badgeNumber.trim().toUpperCase())}`
+        : `https://esa-ku.vercel.app/verify/${encodeURIComponent(options.badgeNumber.trim().toUpperCase())}`);
+    try {
+      const qrDataUrl = await QRCode.toDataURL(verifyUrl, {
+        width: 144,
+        margin: 1,
+        color: { dark: "#0f172a", light: "#ffffff" },
+      });
+      const qrImg = await loadImage(qrDataUrl);
+      const qrBox = 124;
+      const qrX = width - qrBox - 44;
+      const qrY = height - qrBox - 34;
+
+      ctx.save();
+      ctx.beginPath();
+      if (typeof (ctx as unknown as { roundRect?: unknown }).roundRect === "function") {
+        (ctx as unknown as { roundRect: (x: number, y: number, w: number, h: number, r: number) => void }).roundRect(qrX - 6, qrY - 6, qrBox + 12, qrBox + 12, 14);
+      } else {
+        ctx.rect(qrX - 6, qrY - 6, qrBox + 12, qrBox + 12);
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      ctx.shadowBlur = 12;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.drawImage(qrImg, qrX, qrY, qrBox, qrBox);
+    } catch (err) {
+      console.warn("QR code render fallback:", err);
+    }
+  }
 
   // 10. Outer card hairline border
   ctx.beginPath();

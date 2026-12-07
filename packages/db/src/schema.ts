@@ -455,3 +455,25 @@ export const platformSettingsRelations = relations(platformSettings, ({ one }) =
   updater: one(users, { fields: [platformSettings.updatedBy], references: [users.id] }),
 }));
 
+// ---------------------------------------------------------------------------
+// Password Reset Requests (with email delivery tracking for Admin alerts)
+// ---------------------------------------------------------------------------
+
+export const passwordResetRequests = pgTable("password_reset_requests", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id")
+    .references(() => users.id, { onDelete: "cascade" })
+    .notNull(),
+  token: text("token").notNull().unique(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // "pending" | "used" | "cancelled"
+  emailDelivered: boolean("email_delivered").notNull().default(false),
+  emailError: text("email_error"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const passwordResetRequestsRelations = relations(passwordResetRequests, ({ one }) => ({
+  user: one(users, { fields: [passwordResetRequests.userId], references: [users.id] }),
+}));
+

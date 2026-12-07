@@ -8,6 +8,7 @@ import { AnnouncementsTab } from "./AnnouncementsTab";
 import { EventsTab } from "./EventsTab";
 import { MembersTab } from "./MembersTab";
 import { SmtpDiagnosticCard } from "./SmtpDiagnosticCard";
+import { PasswordResetAlertsCard } from "./PasswordResetAlertsCard";
 
 type Department = { id: number; name: string; code: string };
 type Course = { id: number; departmentId: number; code: string; name: string };
@@ -20,6 +21,7 @@ type Club = {
   externalUrl: string | null;
   logoBlobUrl: string | null;
   isPlatformOwner: boolean;
+  admins?: { userId: number; level: string; fullName: string; email: string }[];
 };
 
 type LegacyMember = {
@@ -112,6 +114,7 @@ type OverviewCounts = {
 
 function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
   const [counts, setCounts] = useState<OverviewCounts | null>(null);
+  const [pendingResets, setPendingResets] = useState<number>(0);
 
   useEffect(() => {
     Promise.all([
@@ -142,6 +145,11 @@ function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
     { label: "Pending Badge applications", value: counts?.pendingBadges, href: "/admin/badges" },
     { label: "Uploads awaiting moderation", value: counts?.pendingResources, href: "/admin/resources" },
     { label: "Unlinked roster entries", value: counts?.unlinkedRoster, tab: "Roster" as Tab, onClick: () => onNavigate("Roster") },
+    {
+      label: "Active password reset alerts",
+      value: pendingResets,
+      onClick: () => document.getElementById("password-reset-alerts")?.scrollIntoView({ behavior: "smooth" }),
+    },
   ];
 
   const catalog = [
@@ -156,11 +164,15 @@ function OverviewTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
     <div className="space-y-5">
       <div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">Needs attention</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {needsAttention.map((s) => (
             <StatCard key={s.label} {...s} />
           ))}
         </div>
+      </div>
+
+      <div id="password-reset-alerts">
+        <PasswordResetAlertsCard onCountChange={setPendingResets} />
       </div>
       <div>
         <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-400">Platform Catalog & Community</p>
@@ -546,7 +558,7 @@ function ClubsTab() {
   const [editError, setEditError] = useState<string | null>(null);
   const { success, error: toastError, info } = useToast();
 
-  const load = () => fetch("/api/clubs").then((r) => r.json()).then(setRows);
+  const load = () => fetch("/api/clubs?includeAdmins=true").then((r) => r.json()).then(setRows);
   useEffect(() => {
     load();
   }, []);
@@ -583,8 +595,21 @@ function ClubsTab() {
     if (res.ok) {
       setAdminEmail((s) => ({ ...s, [clubId]: "" }));
       success("Committee member added");
+      load();
     } else {
-      toastError("Couldn't add that admin", "Check the email and try again.");
+      const data = await res.json().catch(() => ({}));
+      toastError("Couldn't add that admin", data.error || "Check the email and try again.");
+    }
+  }
+
+  async function removeAdmin(clubId: number, userId: number, name: string) {
+    if (!confirm(`Remove ${name} from this club's committee?`)) return;
+    const res = await fetch(`/api/clubs/${clubId}/admins?userId=${userId}`, { method: "DELETE" });
+    if (res.ok) {
+      info("Committee member removed");
+      load();
+    } else {
+      toastError("Could not remove committee member");
     }
   }
 
@@ -747,6 +772,26 @@ function ClubsTab() {
                   )}
                 </div>
               </div>
+              {c.admins && c.admins.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-neutral-100 pt-2.5">
+                  {c.admins.map((a) => (
+                    <span
+                      key={a.userId}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
+                    >
+                      <span>{a.fullName}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeAdmin(c.id, a.userId, a.fullName)}
+                        className="text-neutral-400 hover:text-red-600 font-bold"
+                        title={`Remove ${a.fullName} (${a.email})`}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="mt-3 flex gap-2">
                 <input
                   className="field-input flex-1"

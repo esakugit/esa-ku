@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
 import { downloadCardImage } from "@/lib/cardCanvas";
 
 type Badge = {
@@ -56,6 +58,22 @@ export function BadgeSection({
     legacyCardImageUrl ? "physical" : "signature"
   );
   const [downloading, setDownloading] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!hasActiveBadge || !badgeNumber) {
+      setQrDataUrl(null);
+      return;
+    }
+    const verifyUrl = `${window.location.origin}/verify/${encodeURIComponent(badgeNumber.trim().toUpperCase())}`;
+    QRCode.toDataURL(verifyUrl, {
+      width: 140,
+      margin: 1,
+      color: { dark: "#0f172a", light: "#ffffff" },
+    })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(null));
+  }, [hasActiveBadge, badgeNumber]);
 
   async function handleDownloadCard() {
     if (!hasActiveBadge) {
@@ -357,11 +375,24 @@ export function BadgeSection({
                 </div>
               </div>
 
-              {/* Bottom "I'M A PROUD MEMBER" Badge */}
-              <div className="flex items-center justify-center pt-0.5">
+              {/* Bottom "I'M A PROUD MEMBER" Badge + Scannable QR Verification Tile */}
+              <div className="relative flex items-center justify-center pt-0.5">
                 <span className="inline-flex items-center rounded-full bg-black/90 border border-neutral-600 px-3.5 py-0.5 text-[8.5px] sm:text-[9.5px] font-black uppercase tracking-widest text-white shadow-md">
                   I&apos;M A PROUD MEMBER
                 </span>
+                {hasActiveBadge && qrDataUrl && (
+                  <div
+                    className="absolute right-0 bottom-0 rounded-md bg-white p-1 shadow-lg ring-1 ring-white/30"
+                    title="Scan to verify ESA membership"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrDataUrl}
+                      alt={`Verify ${badgeNumber}`}
+                      className="h-11 w-11 sm:h-13 sm:w-13 block"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -573,37 +604,48 @@ export function BadgeSection({
           </div>
 
           {hasActiveBadge ? (
-            <button
-              type="button"
-              onClick={handleDownloadCard}
-              disabled={downloading}
-              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-bold text-neutral-800 shadow-xs hover:bg-neutral-50 hover:border-neutral-400 active:scale-[0.98] transition-all disabled:opacity-50"
-              title="Download high-resolution card for offline wallet or printing"
-            >
-              {downloading ? (
-                <>
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-400 border-t-accent" />
-                  <span>Generating Card...</span>
-                </>
-              ) : (
-                <>
-                  <svg
-                    className="h-3.5 w-3.5 text-accent"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2.5}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                    />
-                  </svg>
-                  <span>Download Card (PNG)</span>
-                </>
+            <div className="flex items-center gap-2">
+              {badgeNumber && (
+                <Link
+                  href={`/verify/${encodeURIComponent(badgeNumber.trim().toUpperCase())}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition-colors"
+                  title="Open public verification page for this membership badge"
+                >
+                  <span>Verify Page ↗</span>
+                </Link>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={handleDownloadCard}
+                disabled={downloading}
+                className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 bg-white px-3.5 py-1.5 text-xs font-bold text-neutral-800 shadow-xs hover:bg-neutral-50 hover:border-neutral-400 active:scale-[0.98] transition-all disabled:opacity-50"
+                title="Download high-resolution card for offline wallet or printing"
+              >
+                {downloading ? (
+                  <>
+                    <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-400 border-t-accent" />
+                    <span>Generating Card...</span>
+                  </>
+                ) : (
+                  <>
+                    <svg
+                      className="h-3.5 w-3.5 text-accent"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                      />
+                    </svg>
+                    <span>Download Card (PNG)</span>
+                  </>
+                )}
+              </button>
+            </div>
           ) : (
             <button
               type="button"

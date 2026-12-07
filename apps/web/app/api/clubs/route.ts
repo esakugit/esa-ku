@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db, clubs } from "@esa/db";
+import { db, clubs, clubAdmins, users } from "@esa/db";
+import { eq } from "drizzle-orm";
 import { requireApiEsaAdmin, isResponse } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth";
+import { isEsaAdmin } from "@/lib/roles";
 
 function slugify(name: string): string {
   return name
@@ -12,9 +15,49 @@ function slugify(name: string): string {
 }
 
 /** Public directory — every club shows here regardless of Badge status (spec §06). */
-export async function GET() {
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const includeAdmins = searchParams.get("includeAdmins") === "true";
+
   const rows = await db.query.clubs.findMany({ orderBy: (c, { asc }) => asc(c.name) });
-  return NextResponse.json(rows);
+
+  if (!includeAdmins) {
+    return NextResponse.json(rows);
+  }
+
+  const user = await getCurrentUser();
+  if (!user || !isEsaAdmin(user)) {
+    return NextResponse.json(rows);
+  }
+
+  const adminRows = await db
+    .select({
+      clubId: clubAdmins.clubId,
+      userId: clubAdmins.userId,
+      level: clubAdmins.level,
+      fullName: users.fullName,
+      email: users.email,
+    })
+    .from(clubAdmins)
+    .innerJoin(users, eq(clubAdmins.userId, users.id));
+
+  const byClub = new Map<number, { userId: number; level: string; fullName: string; email: string }[]>();
+  for (const a of adminRows) {
+    if (!byClub.has(a.clubId)) byClub.set(a.clubId, []);
+    byClub.get(a.clubId)!.push({
+      userId: a.userId,
+      level: a.level,
+      fullName: a.fullName,
+      email: a.email,
+    });
+  }
+
+  return NextResponse.json(
+    rows.map((c) => ({
+      ...c,
+      admins: byClub.get(c.id) ?? [],
+    })),
+  );
 }
 
 const createSchema = z.object({

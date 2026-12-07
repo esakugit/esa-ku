@@ -163,6 +163,11 @@ export async function InstitutionalFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/verify" className="hover:text-white transition-colors">
+                  Verify a Badge
+                </Link>
+              </li>
+              <li>
                 <Link href="/sign-up" className="hover:text-white transition-colors">
                   Register
                 </Link>

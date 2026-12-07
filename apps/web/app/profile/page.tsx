@@ -9,6 +9,7 @@ import { InstitutionalHeader } from "@/components/InstitutionalHeader";
 import { InstitutionalFooter } from "@/components/InstitutionalFooter";
 import { BadgeSection } from "@/components/BadgeSection";
 import { PushSubscribeToggle } from "@/components/PushSubscribeToggle";
+import { ChangePasswordCard } from "@/components/ChangePasswordCard";
 import { env } from "@/lib/env";
 import { DEFAULT_FOOTER } from "@/lib/settings-defaults";
 
@@ -172,6 +173,8 @@ export default async function ProfilePage() {
                 </div>
               </div>
             )}
+
+            <ChangePasswordCard />
           </div>
 
           {/* Right sidebar */}

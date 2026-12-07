@@ -38,6 +38,7 @@ export function ResourcesBrowser({
   const [departmentId, setDepartmentId] = useState(defaultDepartmentId ? String(defaultDepartmentId) : "");
   const [courseId, setCourseId] = useState("");
   const [type, setType] = useState(initialType);
+  const [search, setSearch] = useState("");
   const [rows, setRows] = useState<Resource[]>([]);
   const [showUpload, setShowUpload] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -128,8 +129,30 @@ export function ResourcesBrowser({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [departmentId, courseId, type]);
 
+  const visibleRows = search.trim()
+    ? rows.filter((r) => {
+        const q = search.trim().toLowerCase();
+        return (
+          r.title.toLowerCase().includes(q) ||
+          (r.course?.code.toLowerCase().includes(q) ?? false) ||
+          (r.course?.name.toLowerCase().includes(q) ?? false) ||
+          r.department.name.toLowerCase().includes(q) ||
+          (r.academicYear?.toLowerCase().includes(q) ?? false)
+        );
+      })
+    : rows;
+
   return (
     <div>
+      <div className="mb-3">
+        <input
+          type="search"
+          className="field-input w-full"
+          placeholder="Search past papers & notes by title, course code (e.g. EEE 301), or year..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
         <select className="field-input col-span-2 sm:col-span-1" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
           <option value="">All departments</option>
@@ -172,7 +195,7 @@ export function ResourcesBrowser({
       )}
 
       <ul className="space-y-2 md:grid md:grid-cols-2 md:gap-3 md:space-y-0 lg:grid-cols-3">
-        {rows.map((r) =>
+        {visibleRows.map((r) =>
           editingId === r.id ? (
             <li key={r.id} className="card space-y-2 p-4">
               <input
@@ -248,9 +271,11 @@ export function ResourcesBrowser({
             </li>
           ),
         )}
-        {rows.length === 0 && (
+        {visibleRows.length === 0 && (
           <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-400">
-            Nothing here yet — be the first to upload.
+            {search.trim()
+              ? `No resources matching "${search.trim()}".`
+              : "Nothing here yet — be the first to upload."}
           </p>
         )}
       </ul>

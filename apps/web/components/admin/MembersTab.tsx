@@ -229,6 +229,52 @@ export function MembersTab() {
     }
   }
 
+  async function handleGenerateResetLink(member: Member) {
+    if (
+      !confirm(
+        `Generate a 2-hour password recovery link for ${member.fullName} (${member.email})? This will email them and copy a backup link to your clipboard.`,
+      )
+    ) {
+      return;
+    }
+    setActionLoading(true);
+    try {
+      const res = await fetch("/api/admin/password-resets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: member.id, sendEmail: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not generate recovery link");
+      const fullUrl = `${window.location.origin}${data.resetPath}`;
+      try {
+        await navigator.clipboard.writeText(fullUrl);
+      } catch {
+        // Fallback if clipboard blocked
+      }
+      if (data.emailDelivered) {
+        success("Recovery link emailed & copied", `Sent to ${member.email} and copied to clipboard.`);
+      } else {
+        success(
+          "Recovery link copied (email failed)",
+          `SMTP failed (${data.emailError || "error"}), so share the copied link directly with ${member.fullName}.`,
+        );
+      }
+    } catch (err: any) {
+      toastError("Reset failed", err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  function getExportUrl() {
+    const params = new URLSearchParams();
+    if (search) params.set("q", search);
+    if (roleFilter !== "all") params.set("role", roleFilter);
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    return `/api/users/export?${params.toString()}`;
+  }
+
   const filteredCohortsForEdit = editDepartmentId
     ? cohorts.filter((c) => c.departmentId === Number(editDepartmentId))
     : cohorts;
@@ -310,13 +356,22 @@ export function MembersTab() {
             <h3 className="text-sm font-semibold text-neutral-900">
               Members Directory ({members.length})
             </h3>
-            <button
-              onClick={loadMembers}
-              disabled={loading}
-              className="text-xs font-medium text-accent hover:underline disabled:opacity-50"
-            >
-              Refresh list
-            </button>
+            <div className="flex items-center gap-3">
+              <a
+                href={getExportUrl()}
+                download
+                className="inline-flex items-center gap-1 rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-xs font-semibold text-ink hover:bg-neutral-50"
+              >
+                ⬇ Export CSV
+              </a>
+              <button
+                onClick={loadMembers}
+                disabled={loading}
+                className="text-xs font-medium text-accent hover:underline disabled:opacity-50"
+              >
+                Refresh list
+              </button>
+            </div>
           </div>
         </div>
 
@@ -455,6 +510,15 @@ export function MembersTab() {
                             Role
                           </button>
                         )}
+
+                        <button
+                          onClick={() => handleGenerateResetLink(m)}
+                          disabled={actionLoading}
+                          className="rounded border border-neutral-200 bg-white px-2 py-1 text-xs font-medium text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-ink"
+                          title="Email & copy a 2-hour password recovery link for this member"
+                        >
+                          Reset PW
+                        </button>
                       </div>
                     </td>
                   </tr>
