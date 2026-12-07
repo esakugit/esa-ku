@@ -76,7 +76,7 @@ export const DEFAULT_FOOTER: FooterSettings = {
 export const DEFAULT_GOVERNANCE: GovernanceSettings = {
   academicYear: "2025/2026 Academic Year",
   patron: {
-    name: "Dr. Eng. Shadrack Mambo",
+    name: "Dr. Omosa",
     title: "Staff Patron & Senior Lecturer",
     department: "School of Engineering & Architecture",
     message:
