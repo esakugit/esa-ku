@@ -199,12 +199,17 @@ export default async function HomePage() {
                   {/* Event Poster / Flyer */}
                   {featuredEvent.coverImageBlobUrl ? (
                     <div className="w-full sm:w-72 lg:w-80 shrink-0 self-center lg:self-start">
-                      <Link href="/events" className="group block overflow-hidden rounded-xl border border-neutral-200 shadow-md">
+                      <Link href="/events" className="relative group block overflow-hidden rounded-xl border border-neutral-200 shadow-md">
                         <img
                           src={featuredEvent.coverImageBlobUrl}
                           alt={featuredEvent.title}
-                          className="w-full object-cover transition-transform group-hover:scale-[1.02]"
+                          className={`w-full object-cover transition-transform group-hover:scale-[1.02] ${featuredEvent.isClosed ? "grayscale-[35%] brightness-90" : ""}`}
                         />
+                        {featuredEvent.isClosed && (
+                          <span className="absolute left-3 top-3 rounded-md bg-red-600/95 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-md">
+                            🔒 Event Closed
+                          </span>
+                        )}
                       </Link>
                       <a
                         href={`/api/events/download-poster?url=${encodeURIComponent(featuredEvent.coverImageBlobUrl)}&title=${encodeURIComponent(featuredEvent.title)}`}
@@ -226,6 +231,11 @@ export default async function HomePage() {
                       <span className="inline-flex items-center gap-1.5 rounded-md bg-accent px-2.5 py-1 text-xs font-bold text-white uppercase tracking-wider">
                         ★ Flagship Community Event
                       </span>
+                      {featuredEvent.isClosed && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-red-100 border border-red-200 px-2.5 py-1 text-xs font-bold text-red-700 uppercase tracking-wider">
+                          🔒 Event Closed
+                        </span>
+                      )}
                       <span className="rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700">
                         {featuredEvent.club.name}
                       </span>
@@ -321,7 +331,11 @@ export default async function HomePage() {
 
                     {/* Call to Actions */}
                     <div className="pt-3 flex flex-wrap items-center gap-3 border-t border-neutral-100">
-                      {featuredEvent.registrationUrl ? (
+                      {featuredEvent.isClosed ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-5 py-2.5 text-xs sm:text-sm font-bold text-red-700">
+                          🔒 Registration Closed
+                        </span>
+                      ) : featuredEvent.registrationUrl ? (
                         <a
                           href={featuredEvent.registrationUrl}
                           target="_blank"

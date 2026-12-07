@@ -221,6 +221,7 @@ export const events = pgTable("events", {
   registrationUrl: text("registration_url"),
   cost: varchar("cost", { length: 100 }), // e.g. "Free", "KES 1,500", "KES 2,000 / KES 1,500 Members"
   isFeatured: boolean("is_featured").notNull().default(false),
+  isClosed: boolean("is_closed").notNull().default(false),
   createdBy: integer("created_by")
     .references(() => users.id, { onDelete: "set null" }),
   publishedAt: timestamp("published_at", { withTimezone: true }),

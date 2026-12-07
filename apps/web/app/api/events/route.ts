@@ -36,6 +36,7 @@ const createSchema = z.object({
   registrationUrl: z.string().max(1000).optional().or(z.literal("")),
   cost: z.string().max(100).optional().nullable(),
   isFeatured: z.boolean().optional(),
+  isClosed: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -66,6 +67,7 @@ export async function POST(req: Request) {
       registrationUrl: parsed.data.registrationUrl || null,
       cost: parsed.data.cost || null,
       isFeatured: Boolean(parsed.data.isFeatured),
+      isClosed: Boolean(parsed.data.isClosed),
       createdBy: user.id,
       publishedAt: new Date(),
     })

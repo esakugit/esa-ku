@@ -108,7 +108,14 @@ export default async function ClubDetailPage({ params }: { params: Promise<{ slu
               <li key={e.id} className="card p-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-bold text-ink">{e.title}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-bold text-ink">{e.title}</h3>
+                      {e.isClosed && (
+                        <span className="rounded bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] font-bold uppercase text-red-700">
+                          🔒 Closed
+                        </span>
+                      )}
+                    </div>
                     {e.description && (
                       <p className="mt-1 text-xs text-neutral-600">{e.description}</p>
                     )}

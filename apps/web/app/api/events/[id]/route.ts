@@ -16,6 +16,7 @@ const patchSchema = z.object({
   registrationUrl: z.string().max(1000).optional().nullable().or(z.literal("")),
   cost: z.string().max(100).optional().nullable(),
   isFeatured: z.boolean().optional(),
+  isClosed: z.boolean().optional(),
 });
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -44,6 +45,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       ...(parsed.data.registrationUrl !== undefined ? { registrationUrl: parsed.data.registrationUrl || null } : {}),
       ...(parsed.data.cost !== undefined ? { cost: parsed.data.cost || null } : {}),
       ...(parsed.data.isFeatured !== undefined ? { isFeatured: parsed.data.isFeatured } : {}),
+      ...(parsed.data.isClosed !== undefined ? { isClosed: parsed.data.isClosed } : {}),
     })
     .where(eq(events.id, Number(id)))
     .returning();

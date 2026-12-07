@@ -16,6 +16,7 @@ type EventItem = {
   registrationUrl: string | null;
   cost: string | null;
   isFeatured: boolean;
+  isClosed?: boolean;
   club: { id: number; name: string; slug: string; logoBlobUrl: string | null };
 };
 
@@ -137,13 +138,18 @@ export function EventsFeedView({
                       event: featured,
                     })
                   }
-                  className="cursor-pointer overflow-hidden rounded-xl border border-neutral-200/80 shadow-md transition-transform hover:scale-[1.01]"
+                  className="relative cursor-pointer overflow-hidden rounded-xl border border-neutral-200/80 shadow-md transition-transform hover:scale-[1.01]"
                 >
                   <img
                     src={featured.coverImageBlobUrl}
                     alt={featured.title}
-                    className="w-full object-cover rounded-xl"
+                    className={`w-full object-cover rounded-xl ${featured.isClosed ? "grayscale-[35%] brightness-90" : ""}`}
                   />
+                  {featured.isClosed && (
+                    <span className="absolute left-3 top-3 rounded-md bg-red-600/95 px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-md">
+                      🔒 Event Closed
+                    </span>
+                  )}
                   <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl flex flex-col items-center justify-center text-white text-xs font-semibold gap-2 p-4 text-center">
                     <span className="inline-flex items-center gap-1.5 bg-black/60 px-3 py-1.5 rounded-full backdrop-blur-xs">
                       🔍 Click to enlarge poster
@@ -189,6 +195,11 @@ export function EventsFeedView({
                 <span className="rounded-md bg-accent px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                   ★ Flagship Event
                 </span>
+                {featured.isClosed && (
+                  <span className="rounded-md bg-red-100 border border-red-200 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-red-700">
+                    🔒 Event Closed
+                  </span>
+                )}
                 <span className="rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-semibold text-neutral-700">
                   {featured.club.name}
                 </span>
@@ -284,7 +295,11 @@ export function EventsFeedView({
 
               {/* Contact Information & RSVP CTA */}
               <div className="pt-4 flex flex-wrap items-center gap-3 border-t border-neutral-100">
-                {featured.registrationUrl && (
+                {featured.isClosed ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-5 py-2.5 text-xs sm:text-sm font-bold text-red-700">
+                    🔒 Registration Closed
+                  </span>
+                ) : featured.registrationUrl ? (
                   <a
                     href={featured.registrationUrl}
                     target="_blank"
@@ -293,7 +308,7 @@ export function EventsFeedView({
                   >
                     RSVP / Inquire for Dinner →
                   </a>
-                )}
+                ) : null}
 
                 {featured.coverImageBlobUrl && (
                   <a
@@ -401,10 +416,15 @@ export function EventsFeedView({
                   )}
 
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="rounded bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-700">
                         {e.club.name}
                       </span>
+                      {e.isClosed && (
+                        <span className="rounded bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200">
+                          🔒 Closed
+                        </span>
+                      )}
                       {e.cost && (
                         <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-200">
                           🎟️ {e.cost}
@@ -456,7 +476,11 @@ export function EventsFeedView({
                     </button>
                   </div>
 
-                  {e.registrationUrl ? (
+                  {e.isClosed ? (
+                    <span className="text-xs font-bold text-red-600 shrink-0">
+                      🔒 Closed
+                    </span>
+                  ) : e.registrationUrl ? (
                     <a
                       href={e.registrationUrl}
                       target="_blank"

@@ -17,6 +17,7 @@ type EventItem = {
   registrationUrl: string | null;
   cost: string | null;
   isFeatured: boolean;
+  isClosed: boolean;
   club: { name: string };
 };
 
@@ -52,6 +53,7 @@ export function EventsTab() {
     coverImageBlobUrl: "",
     registrationUrl: "",
     isFeatured: false,
+    isClosed: false,
   });
 
   const [openCreate, setOpenCreate] = useState(false);
@@ -91,6 +93,7 @@ export function EventsTab() {
       coverImageBlobUrl: event.coverImageBlobUrl || "",
       registrationUrl: event.registrationUrl || "",
       isFeatured: event.isFeatured,
+      isClosed: Boolean(event.isClosed),
     });
     setOpenCreate(true);
   }
@@ -119,6 +122,7 @@ export function EventsTab() {
             coverImageBlobUrl: form.coverImageBlobUrl,
             registrationUrl: form.registrationUrl,
             isFeatured: form.isFeatured,
+            isClosed: form.isClosed,
           }),
         });
 
@@ -157,6 +161,32 @@ export function EventsTab() {
       error("Error saving event.");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleToggleClosed(ev: EventItem) {
+    const nextClosed = !ev.isClosed;
+    try {
+      const res = await fetch(`/api/events/${ev.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isClosed: nextClosed }),
+      });
+      if (!res.ok) {
+        error("Failed to update event status.");
+        return;
+      }
+      setEvents((prev) =>
+        prev.map((item) => (item.id === ev.id ? { ...item, isClosed: nextClosed } : item)),
+      );
+      success(
+        nextClosed ? "Event marked as closed" : "Event reopened",
+        nextClosed
+          ? `"${ev.title}" now displays as Closed and RSVP is disabled.`
+          : `"${ev.title}" is now open again.`,
+      );
+    } catch {
+      error("Error updating event status.");
     }
   }
 
@@ -225,6 +255,7 @@ export function EventsTab() {
               coverImageBlobUrl: "",
               registrationUrl: "",
               isFeatured: false,
+              isClosed: false,
             });
             setOpenCreate(!openCreate);
           }}
@@ -380,17 +411,32 @@ export function EventsTab() {
             />
           </div>
 
-          <div className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              id="eventFeatured"
-              className="h-4 w-4 rounded border-neutral-300 text-accent focus:ring-accent"
-              checked={form.isFeatured}
-              onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
-            />
-            <label htmlFor="eventFeatured" className="text-xs font-semibold text-neutral-700 cursor-pointer">
-              Pin as Featured Flagship Event on Homepage
-            </label>
+          <div className="flex flex-wrap items-center gap-6">
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="eventFeatured"
+                className="h-4 w-4 rounded border-neutral-300 text-accent focus:ring-accent"
+                checked={form.isFeatured}
+                onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+              />
+              <label htmlFor="eventFeatured" className="text-xs font-semibold text-neutral-700 cursor-pointer">
+                Pin as Featured Flagship Event on Homepage
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="eventClosed"
+                className="h-4 w-4 rounded border-neutral-300 text-red-600 focus:ring-red-500"
+                checked={form.isClosed}
+                onChange={(e) => setForm({ ...form, isClosed: e.target.checked })}
+              />
+              <label htmlFor="eventClosed" className="text-xs font-semibold text-red-700 cursor-pointer">
+                🔒 Mark Event / Registration as Closed
+              </label>
+            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2">
@@ -432,6 +478,11 @@ export function EventsTab() {
                       ★ Featured Spotlight
                     </span>
                   )}
+                  {e.isClosed && (
+                    <span className="rounded bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700 uppercase tracking-wider">
+                      🔒 Closed
+                    </span>
+                  )}
                   <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">
                     {e.club.name}
                   </span>
@@ -446,6 +497,18 @@ export function EventsTab() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleClosed(e)}
+                    className={`rounded px-2 py-0.5 text-xs font-semibold transition-colors ${
+                      e.isClosed
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                        : "bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+                    }`}
+                  >
+                    {e.isClosed ? "Reopen Event" : "Mark Closed"}
+                  </button>
+                  <span className="text-neutral-300">·</span>
                   <button
                     type="button"
                     onClick={() => startEdit(e)}
@@ -483,9 +546,11 @@ export function EventsTab() {
                         🎟️ {e.cost}
                       </span>
                     )}
-                    {e.registrationUrl && (
+                    {e.isClosed ? (
+                      <span className="text-red-600 font-semibold">🔒 Registration Closed</span>
+                    ) : e.registrationUrl ? (
                       <span className="text-accent font-medium">✓ RSVP Link Active</span>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>
