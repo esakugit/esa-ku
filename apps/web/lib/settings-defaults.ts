@@ -115,14 +115,14 @@ export const DEFAULT_GOVERNANCE: GovernanceSettings = {
       photoBlobUrl: "",
     },
     {
-      name: "Jean Ngugi",
-      role: "Deputy Secretary General",
+      name: "Clarissa Mbugua",
+      role: "Publicity Secretary",
       department: "",
       photoBlobUrl: "",
     },
     {
-      name: "Clarissa Mbugua",
-      role: "Publicity Secretary",
+      name: "Jean Ngugi",
+      role: "Vice Publicity Secretary",
       department: "",
       photoBlobUrl: "",
     },
